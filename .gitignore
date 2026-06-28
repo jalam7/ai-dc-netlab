@@ -1,0 +1,16 @@
+# Containerlab runtime artifacts (regenerated on every deploy)
+clab-*/
+*.bak
+.history/
+ansible-inventory.yml
+topology-data.json
+
+# Obsidian (keep settings if you want; ignore the volatile bits)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+.trash/
+
+# OS junk
+.DS_Store
+Thumbs.db

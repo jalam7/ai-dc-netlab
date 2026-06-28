@@ -1,0 +1,22 @@
+# Week 1 — two FRR routers, one eBGP session.
+# Run from this directory:  sudo clab deploy -t topology.clab.yml
+name: week01-ebgp
+
+topology:
+  nodes:
+    router1:
+      kind: linux
+      image: quay.io/frrouting/frr:9.1.0
+      binds:
+        - router1/frr.conf:/etc/frr/frr.conf
+        - router1/daemons:/etc/frr/daemons
+    router2:
+      kind: linux
+      image: quay.io/frrouting/frr:9.1.0
+      binds:
+        - router2/frr.conf:/etc/frr/frr.conf
+        - router2/daemons:/etc/frr/daemons
+
+  links:
+    # the eBGP link. eth0 is reserved for management; eth1 is our first data link.
+    - endpoints: ["router1:eth1", "router2:eth1"]
