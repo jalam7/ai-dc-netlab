@@ -1,0 +1,242 @@
+name: ai-fabric
+
+# AI data-center learning topology
+# --------------------------------
+# This lab models the NETWORK SHAPE of an Ethernet AI cluster:
+#   * two independent compute planes (rail 0 / rail 1)
+#   * four simulated GPU servers, each attached to both planes
+#   * a separate storage network
+#   * a separate in-band management/services network
+#
+# The switches use FRRouting containers so the topology can run without a
+# commercial NOS license. Later labs can add eBGP, ECMP, QoS, ECN/PFC concepts,
+# Slurm, telemetry, and collective traffic generation.
+#
+# NOTE: This is not real RoCE/RDMA or GPU emulation. Containerlab provides the
+# topology and Linux networking environment used to learn the architecture.
+
+mgmt:
+  network: ai-dc-oob
+  ipv4-subnet: 172.30.0.0/24
+
+# FRR nodes run privileged because they act as routers/switches.
+topology:
+  kinds:
+    linux:
+      image: ghcr.io/srl-labs/network-multitool:latest
+
+  nodes:
+    # ---------------------------
+    # Compute fabric - Plane A
+    # ---------------------------
+    spine-a1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.2.1
+      mgmt-ipv4: 172.30.0.11
+      binds:
+        - configs/spine-a1/daemons:/etc/frr/daemons
+        - configs/spine-a1/frr.conf:/etc/frr/frr.conf
+
+    spine-a2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.2.1
+      mgmt-ipv4: 172.30.0.12
+      binds:
+        - configs/spine-a2/daemons:/etc/frr/daemons
+        - configs/spine-a2/frr.conf:/etc/frr/frr.conf
+
+    leaf-a1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.2.1
+      mgmt-ipv4: 172.30.0.21
+      binds:
+        - configs/leaf-a1/daemons:/etc/frr/daemons
+        - configs/leaf-a1/frr.conf:/etc/frr/frr.conf
+
+    leaf-a2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.2.1
+      mgmt-ipv4: 172.30.0.22
+      binds:
+        - configs/leaf-a2/daemons:/etc/frr/daemons
+        - configs/leaf-a2/frr.conf:/etc/frr/frr.conf
+
+    # ---------------------------
+    # Compute fabric - Plane B
+    # ---------------------------
+    spine-b1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.2.1
+      mgmt-ipv4: 172.30.0.31
+      binds:
+        - configs/spine-b1/daemons:/etc/frr/daemons
+        - configs/spine-b1/frr.conf:/etc/frr/frr.conf
+
+    spine-b2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.2.1
+      mgmt-ipv4: 172.30.0.32
+      binds:
+        - configs/spine-b2/daemons:/etc/frr/daemons
+        - configs/spine-b2/frr.conf:/etc/frr/frr.conf
+
+    leaf-b1:
+      kind: linux
+      image: quay.io/frrouting/frr:10.2.1
+      mgmt-ipv4: 172.30.0.41
+      binds:
+        - configs/leaf-b1/daemons:/etc/frr/daemons
+        - configs/leaf-b1/frr.conf:/etc/frr/frr.conf
+
+    leaf-b2:
+      kind: linux
+      image: quay.io/frrouting/frr:10.2.1
+      mgmt-ipv4: 172.30.0.42
+      binds:
+        - configs/leaf-b2/daemons:/etc/frr/daemons
+        - configs/leaf-b2/frr.conf:/etc/frr/frr.conf
+
+    # ---------------------------
+    # Storage network
+    # ---------------------------
+    storage-leaf1:
+      kind: linux
+      mgmt-ipv4: 172.30.0.51
+
+    storage-leaf2:
+      kind: linux
+      mgmt-ipv4: 172.30.0.52
+
+    storage1:
+      kind: linux
+      mgmt-ipv4: 172.30.0.61
+      exec:
+        - ip addr add 10.30.0.101/24 dev eth1
+        - ip addr add 10.30.0.102/24 dev eth2
+        - ip link set eth1 up
+        - ip link set eth2 up
+
+    storage2:
+      kind: linux
+      mgmt-ipv4: 172.30.0.62
+      exec:
+        - ip addr add 10.30.0.111/24 dev eth1
+        - ip addr add 10.30.0.112/24 dev eth2
+        - ip link set eth1 up
+        - ip link set eth2 up
+
+    # ---------------------------
+    # In-band management/services
+    # ---------------------------
+    service-leaf:
+      kind: linux
+      mgmt-ipv4: 172.30.0.71
+
+    controller:
+      kind: linux
+      mgmt-ipv4: 172.30.0.72
+      exec:
+        - ip addr add 10.40.0.10/24 dev eth1
+        - ip link set eth1 up
+
+    # ---------------------------
+    # Simulated GPU servers
+    # rail0 -> Plane A
+    # rail1 -> Plane B
+    # storage -> storage network
+    # svc -> in-band management/services
+    # ---------------------------
+    gpu01:
+      kind: linux
+      mgmt-ipv4: 172.30.0.101
+      exec:
+        - ip addr add 10.10.1.11/24 dev rail0
+        - ip addr add 10.20.1.11/24 dev rail1
+        - ip addr add 10.30.0.11/24 dev storage
+        - ip addr add 10.40.0.11/24 dev svc
+        - ip link set rail0 up
+        - ip link set rail1 up
+        - ip link set storage up
+        - ip link set svc up
+
+    gpu02:
+      kind: linux
+      mgmt-ipv4: 172.30.0.102
+      exec:
+        - ip addr add 10.10.1.12/24 dev rail0
+        - ip addr add 10.20.1.12/24 dev rail1
+        - ip addr add 10.30.0.12/24 dev storage
+        - ip addr add 10.40.0.12/24 dev svc
+        - ip link set rail0 up
+        - ip link set rail1 up
+        - ip link set storage up
+        - ip link set svc up
+
+    gpu03:
+      kind: linux
+      mgmt-ipv4: 172.30.0.103
+      exec:
+        - ip addr add 10.10.2.13/24 dev rail0
+        - ip addr add 10.20.2.13/24 dev rail1
+        - ip addr add 10.30.0.13/24 dev storage
+        - ip addr add 10.40.0.13/24 dev svc
+        - ip link set rail0 up
+        - ip link set rail1 up
+        - ip link set storage up
+        - ip link set svc up
+
+    gpu04:
+      kind: linux
+      mgmt-ipv4: 172.30.0.104
+      exec:
+        - ip addr add 10.10.2.14/24 dev rail0
+        - ip addr add 10.20.2.14/24 dev rail1
+        - ip addr add 10.30.0.14/24 dev storage
+        - ip addr add 10.40.0.14/24 dev svc
+        - ip link set rail0 up
+        - ip link set rail1 up
+        - ip link set storage up
+        - ip link set svc up
+
+  links:
+    # Plane A Clos fabric
+    - endpoints: ["leaf-a1:eth1", "spine-a1:eth1"]
+    - endpoints: ["leaf-a1:eth2", "spine-a2:eth1"]
+    - endpoints: ["leaf-a2:eth1", "spine-a1:eth2"]
+    - endpoints: ["leaf-a2:eth2", "spine-a2:eth2"]
+
+    # Plane B Clos fabric
+    - endpoints: ["leaf-b1:eth1", "spine-b1:eth1"]
+    - endpoints: ["leaf-b1:eth2", "spine-b2:eth1"]
+    - endpoints: ["leaf-b2:eth1", "spine-b1:eth2"]
+    - endpoints: ["leaf-b2:eth2", "spine-b2:eth2"]
+
+    # GPU rail 0 -> Plane A
+    - endpoints: ["gpu01:rail0", "leaf-a1:eth10"]
+    - endpoints: ["gpu02:rail0", "leaf-a1:eth11"]
+    - endpoints: ["gpu03:rail0", "leaf-a2:eth10"]
+    - endpoints: ["gpu04:rail0", "leaf-a2:eth11"]
+
+    # GPU rail 1 -> Plane B
+    - endpoints: ["gpu01:rail1", "leaf-b1:eth10"]
+    - endpoints: ["gpu02:rail1", "leaf-b1:eth11"]
+    - endpoints: ["gpu03:rail1", "leaf-b2:eth10"]
+    - endpoints: ["gpu04:rail1", "leaf-b2:eth11"]
+
+    # Separate storage attachment
+    - endpoints: ["gpu01:storage", "storage-leaf1:eth1"]
+    - endpoints: ["gpu02:storage", "storage-leaf1:eth2"]
+    - endpoints: ["gpu03:storage", "storage-leaf2:eth1"]
+    - endpoints: ["gpu04:storage", "storage-leaf2:eth2"]
+    - endpoints: ["storage1:eth1", "storage-leaf1:eth10"]
+    - endpoints: ["storage1:eth2", "storage-leaf2:eth10"]
+    - endpoints: ["storage2:eth1", "storage-leaf1:eth11"]
+    - endpoints: ["storage2:eth2", "storage-leaf2:eth11"]
+    - endpoints: ["storage-leaf1:eth20", "storage-leaf2:eth20"]
+
+    # In-band service/management attachment
+    - endpoints: ["gpu01:svc", "service-leaf:eth1"]
+    - endpoints: ["gpu02:svc", "service-leaf:eth2"]
+    - endpoints: ["gpu03:svc", "service-leaf:eth3"]
+    - endpoints: ["gpu04:svc", "service-leaf:eth4"]
+    - endpoints: ["controller:eth1", "service-leaf:eth10"]
